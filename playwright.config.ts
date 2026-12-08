@@ -5,6 +5,8 @@ export default defineConfig({
   // Public demo site: run one test at a time so we do not stress it.
   fullyParallel: false,
   workers: 1,
+  // A stray test.only must never silently shrink a CI run.
+  forbidOnly: !!process.env.CI,
   // The site sometimes returns a "heavy load" page instead of the real one.
   // One retry absorbs that without hammering it. Retried tests show as "flaky".
   retries: 1,
