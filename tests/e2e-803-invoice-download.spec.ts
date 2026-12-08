@@ -45,6 +45,11 @@ test.describe('E2E-803 Invoice download', () => {
       await download.saveAs(savedPath);
       expect(fs.statSync(savedPath).size).toBeGreaterThan(0);
 
+      // Right invoice, not just any file: our test user and product 1's price (Rs. 500).
+      const invoiceText = fs.readFileSync(savedPath, 'utf8');
+      expect(invoiceText).toContain('Test Trainee');
+      expect(invoiceText).toContain('500');
+
       // Keep the invoice in the HTML report as evidence.
       await testInfo.attach('invoice', { path: savedPath, contentType: 'text/plain' });
     });
