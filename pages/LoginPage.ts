@@ -1,20 +1,22 @@
 import { Locator, Page } from '@playwright/test';
+import { BasePage } from './BasePage';
 
-export class LoginPage {
+export class LoginPage extends BasePage {
   readonly loginEmail: Locator;
   readonly loginPassword: Locator;
   readonly loginButton: Locator;
-  readonly loggedInAs: Locator;
-  readonly logoutLink: Locator;
-  readonly deleteAccountLink: Locator;
+  readonly signupName: Locator;
+  readonly signupEmail: Locator;
+  readonly signupButton: Locator;
 
-  constructor(private page: Page) {
+  constructor(page: Page) {
+    super(page);
     this.loginEmail = page.locator('[data-qa="login-email"]');
     this.loginPassword = page.locator('[data-qa="login-password"]');
     this.loginButton = page.locator('[data-qa="login-button"]');
-    this.loggedInAs = page.locator('a', { hasText: 'Logged in as' });
-    this.logoutLink = page.getByRole('link', { name: 'Logout' });
-    this.deleteAccountLink = page.getByRole('link', { name: 'Delete Account' });
+    this.signupName = page.locator('[data-qa="signup-name"]');
+    this.signupEmail = page.locator('[data-qa="signup-email"]');
+    this.signupButton = page.locator('[data-qa="signup-button"]');
   }
 
   async goto() {
@@ -24,9 +26,9 @@ export class LoginPage {
   }
 
   async startSignup(name: string, email: string) {
-    await this.page.locator('[data-qa="signup-name"]').fill(name);
-    await this.page.locator('[data-qa="signup-email"]').fill(email);
-    await this.page.locator('[data-qa="signup-button"]').click();
+    await this.signupName.fill(name);
+    await this.signupEmail.fill(email);
+    await this.signupButton.click();
   }
 
   async login(email: string, password: string) {

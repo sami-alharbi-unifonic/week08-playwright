@@ -29,11 +29,21 @@ export async function deleteAccount(request: APIRequestContext, email: string, p
 }
 
 export async function verifyLogin(request: APIRequestContext, email: string, password: string) {
-  const body = await readBody(await request.post('/api/verifyLogin', { form: { email, password } }));
+  const body = await readBody(
+    await request.post('/api/verifyLogin', { form: { email, password } }),
+  );
   return body as { responseCode: number; message: string };
 }
 
 export async function getProducts(request: APIRequestContext) {
   const body = await readBody(await request.get('/api/productsList'));
   return body as { responseCode: number; products: Product[] };
+}
+
+// One lookup, one clear error. Tests get a Product, never undefined.
+export async function getProduct(request: APIRequestContext, id: number): Promise<Product> {
+  const { products } = await getProducts(request);
+  const product = products.find((p) => p.id === id);
+  if (!product) throw new Error(`Product ${id} is not in /api/productsList`);
+  return product;
 }

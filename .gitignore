@@ -6,3 +6,6 @@ node_modules/
 
 # Saved login session and test account credentials. Never commit.
 .auth/
+
+# Local overrides such as TEST_USER_PASSWORD. Never commit.
+.env
