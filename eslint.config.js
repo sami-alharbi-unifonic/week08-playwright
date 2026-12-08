@@ -18,4 +18,10 @@ export default tseslint.config(
       'playwright/expect-expect': 'off',
     },
   },
+  {
+    // Setup and teardown are infrastructure, not tests: skipping when there is
+    // nothing to clean up is intended.
+    files: ['tests/setup/**/*.ts'],
+    rules: { 'playwright/no-skipped-test': 'off' },
+  },
 );
