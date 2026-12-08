@@ -32,7 +32,10 @@ test.describe('E2E-801 Registration and cleanup', () => {
 
     await test.step('log out and log back in with the new credentials', async () => {
       await login.logoutLink.click();
-      await expect(page).toHaveURL(/\/login/);
+      // /logout redirects to /login. Wait for the login form itself instead of
+      // the URL, which can sit on /logout while a slow redirect finishes.
+      await expect(login.loginEmail).toBeVisible({ timeout: 20_000 });
+      await expect(login.loggedInAs).toHaveCount(0);
       await login.login(user!.email, user!.password);
       await expect(login.loggedInAs).toContainText(user!.name);
     });

@@ -8,7 +8,8 @@ export class ShopPage {
 
   constructor(private page: Page) {
     this.cartModal = page.locator('#cartModal');
-    this.emptyCart = page.locator('#empty_cart');
+    // Check the text the user sees, not an internal element id.
+    this.emptyCart = page.getByText('Cart is empty!');
     this.orderPlaced = page.locator('[data-qa="order-placed"]');
   }
 
