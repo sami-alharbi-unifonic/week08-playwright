@@ -19,7 +19,9 @@ test.describe('Network mocking', () => {
     await expect(shop.cartRow(productId)).toBeVisible();
   });
 
-  test('mocked 500: add to cart shows no confirmation and the cart stays empty', async ({ page }) => {
+  test('mocked 500: add to cart shows no confirmation and the cart stays empty', async ({
+    page,
+  }) => {
     const shop = new ShopPage(page);
     await page.route('**/add_to_cart/**', (route) =>
       route.fulfill({ status: 500, contentType: 'text/plain', body: 'Simulated server error' }),

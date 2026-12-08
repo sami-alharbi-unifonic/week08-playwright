@@ -5,14 +5,14 @@ All data is fictional. Emails use the reserved `example.test` domain and the car
 
 ## What is covered
 
-| Ticket | Spec | Skills |
-|---|---|---|
-| E2E-801 Registration and cleanup | `tests/e2e-801-registration.spec.ts` | Full UI signup, log out and back in, UI delete, API cleanup in `afterEach` |
-| E2E-802 Support attachment | `tests/e2e-802-contact-attachment.spec.ts` | File upload with `setInputFiles`, browser `confirm()` dialog |
-| E2E-803 Invoice download | `tests/e2e-803-invoice-download.spec.ts` | Saved login (`storageState`), checkout, download event, file content checks |
-| E2E-804 API catalog check | `tests/e2e-804-catalog-api.spec.ts` | `APIRequestContext`, response schema, API vs UI comparison |
-| Network mocking (Task 3) | `tests/network-mocking.spec.ts` | `page.route` to simulate a 500 error, compared with the real backend |
-| Auth setup (Task 1, 2) | `tests/setup/auth.setup.ts`, `auth.teardown.ts` | User created and deleted through the API, session saved once |
+| Ticket                           | Spec                                            | Skills                                                                      |
+| -------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
+| E2E-801 Registration and cleanup | `tests/e2e-801-registration.spec.ts`            | Full UI signup, log out and back in, UI delete, API cleanup in `afterEach`  |
+| E2E-802 Support attachment       | `tests/e2e-802-contact-attachment.spec.ts`      | File upload with `setInputFiles`, browser `confirm()` dialog                |
+| E2E-803 Invoice download         | `tests/e2e-803-invoice-download.spec.ts`        | Saved login (`storageState`), checkout, download event, file content checks |
+| E2E-804 API catalog check        | `tests/e2e-804-catalog-api.spec.ts`             | `APIRequestContext`, response schema, API vs UI comparison                  |
+| Network mocking (Task 3)         | `tests/network-mocking.spec.ts`                 | `page.route` to simulate a 500 error, compared with the real backend        |
+| Auth setup (Task 1, 2)           | `tests/setup/auth.setup.ts`, `auth.teardown.ts` | User created and deleted through the API, session saved once                |
 
 Ad blocking in `fixtures/base.ts` runs for every test. It is also network interception.
 
@@ -30,12 +30,12 @@ Watch it in a browser: `npx playwright test e2e-803 --headed`
 
 ## Projects
 
-| Project | Runs | Depends on setup |
-|---|---|---|
-| `chromium` | 801, 802, 804, network mocking | No. These start logged out. |
-| `logged-in` | 803 | Yes |
-| `setup` | Creates a user through the API, logs in, saves `.auth/user.json` | |
-| `teardown` | Deletes that user through the API | |
+| Project     | Runs                                                             | Depends on setup            |
+| ----------- | ---------------------------------------------------------------- | --------------------------- |
+| `chromium`  | 801, 802, 804, network mocking                                   | No. These start logged out. |
+| `logged-in` | 803                                                              | Yes                         |
+| `setup`     | Creates a user through the API, logs in, saves `.auth/user.json` |                             |
+| `teardown`  | Deletes that user through the API                                |                             |
 
 `.auth/` is gitignored, so the saved session and test credentials are never committed.
 
@@ -82,15 +82,15 @@ Limit of mocking here: most pages on this site are rendered on the server. The b
 
 Windows 11, Chromium. Final full run: **10 passed, 0 flaky, 1.1 minutes.**
 
-| Test | Result | Notes |
-|---|---|---|
-| setup | Pass | Earlier failures caused by site overload, see Failure investigation |
-| E2E-801 | Pass | Account created, relogin works, deleted in UI |
-| E2E-802 | Pass | Attachment uploaded, dialog accepted, success notice shown |
-| E2E-803 | Pass | Invoice downloaded, names the test user and amount 500 |
-| E2E-804 (3 tests) | Pass | Schema, 405 inside HTTP 200, API matches UI for product 1 |
-| Network mocking (2 tests) | Pass | Real add to cart vs mocked 500 |
-| teardown | Pass | `200 Account deleted!` |
+| Test                      | Result | Notes                                                               |
+| ------------------------- | ------ | ------------------------------------------------------------------- |
+| setup                     | Pass   | Earlier failures caused by site overload, see Failure investigation |
+| E2E-801                   | Pass   | Account created, relogin works, deleted in UI                       |
+| E2E-802                   | Pass   | Attachment uploaded, dialog accepted, success notice shown          |
+| E2E-803                   | Pass   | Invoice downloaded, names the test user and amount 500              |
+| E2E-804 (3 tests)         | Pass   | Schema, 405 inside HTTP 200, API matches UI for product 1           |
+| Network mocking (2 tests) | Pass   | Real add to cart vs mocked 500                                      |
+| teardown                  | Pass   | `200 Account deleted!`                                              |
 
 **Blockers:** none. The checkout and invoice flow was available.
 
@@ -103,16 +103,17 @@ Windows 11, Chromium. Final full run: **10 passed, 0 flaky, 1.1 minutes.**
 **Root cause.** The site returned its own "heavy load" page instead of the real page. The public demo server was overloaded, so the expected elements were never rendered. This is an environment issue, not a defect in the tests or the app.
 
 **Changes made.**
-* Only E2E-803 depends on setup, so a setup failure cannot skip unrelated tickets.
-* Tests wait for what the user sees (the login form, the "Cart is empty!" text) instead of URLs or internal element ids.
-* `retries: 1` absorbs a single overloaded response. A retried pass is reported as flaky, not hidden.
-* `workers: 1` stays, so the suite never adds load of its own.
+
+- Only E2E-803 depends on setup, so a setup failure cannot skip unrelated tickets.
+- Tests wait for what the user sees (the login form, the "Cart is empty!" text) instead of URLs or internal element ids.
+- `retries: 1` absorbs a single overloaded response. A retried pass is reported as flaky, not hidden.
+- `workers: 1` stays, so the suite never adds load of its own.
 
 **Evidence.** The failing runs showed the site's "heavy load" page in their failure screenshots. Those runs were overwritten by later runs, so this is recorded from observation.
 
 ## Known limitations and follow ups
 
-* The site is a shared public demo. Its data and markup can change without notice, and ads can still slip through new hosts.
-* The payment page accepts any card values. This suite does not test card validation because the site does not implement it.
-* Only Chromium is configured. Firefox and WebKit are a possible follow up.
-* Multi tab and popup handling is not covered. The syllabus allows downloads or tabs, and E2E-803 covers downloads.
+- The site is a shared public demo. Its data and markup can change without notice, and ads can still slip through new hosts.
+- The payment page accepts any card values. This suite does not test card validation because the site does not implement it.
+- Only Chromium is configured. Firefox and WebKit are a possible follow up.
+- Multi tab and popup handling is not covered. The syllabus allows downloads or tabs, and E2E-803 covers downloads.

@@ -29,7 +29,9 @@ export async function deleteAccount(request: APIRequestContext, email: string, p
 }
 
 export async function verifyLogin(request: APIRequestContext, email: string, password: string) {
-  const body = await readBody(await request.post('/api/verifyLogin', { form: { email, password } }));
+  const body = await readBody(
+    await request.post('/api/verifyLogin', { form: { email, password } }),
+  );
   return body as { responseCode: number; message: string };
 }
 

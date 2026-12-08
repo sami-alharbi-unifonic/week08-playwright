@@ -3,7 +3,8 @@ import path from 'path';
 export const AUTH_DIR = '.auth';
 export const STATE_FILE = path.join(AUTH_DIR, 'user.json');
 export const ACCOUNT_FILE = path.join(AUTH_DIR, 'account.json');
-export const SUPPORT_FILE = path.join(__dirname, 'support.txt');
+// Resolved from the project root, where Playwright runs.
+export const SUPPORT_FILE = path.resolve('fixtures', 'support.txt');
 
 // Field names match the createAccount API parameters, so the same object
 // works for the API and for filling the UI form.

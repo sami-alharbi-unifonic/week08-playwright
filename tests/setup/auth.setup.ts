@@ -10,7 +10,10 @@ setup('create a user through the API and save the logged in session', async ({ r
   // API setup: about a second, and does not depend on the signup UI.
   await createAccount(request, user);
   fs.mkdirSync(AUTH_DIR, { recursive: true });
-  fs.writeFileSync(ACCOUNT_FILE, JSON.stringify({ email: user.email, password: user.password, name: user.name }));
+  fs.writeFileSync(
+    ACCOUNT_FILE,
+    JSON.stringify({ email: user.email, password: user.password, name: user.name }),
+  );
 
   // Log in once through the UI to get real session cookies.
   const login = new LoginPage(page);
