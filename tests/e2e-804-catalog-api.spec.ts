@@ -42,15 +42,14 @@ test.describe('E2E-804 API backed catalog validation', () => {
   test(
     'API product matches the UI product page for the same id',
     { tag: '@api' },
-    async ({ request, page }) => {
+    async ({ request, productDetailsPage }) => {
       const product = await getProduct(request, 1);
 
       // Same id on both sides: /api/productsList id == /product_details/{id}
-      await page.goto(`/product_details/${product.id}`);
-      const info = page.locator('.product-information');
-      await expect(info.locator('h2')).toHaveText(product.name);
-      await expect(info.locator(':scope > span > span')).toHaveText(product.price);
-      await expect(info).toContainText(`Brand: ${product.brand}`);
+      await productDetailsPage.goto(product.id);
+      await expect(productDetailsPage.name).toHaveText(product.name);
+      await expect(productDetailsPage.price).toHaveText(product.price);
+      await expect(productDetailsPage.information).toContainText(`Brand: ${product.brand}`);
     },
   );
 });
