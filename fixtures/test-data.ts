@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 
 export const AUTH_DIR = '.auth';
@@ -32,20 +33,24 @@ export type TestUser = {
   mobile_number: string;
 };
 
-// Unique per run so tests never collide.
-export function uniqueEmail(prefix = 'trainee'): TestEmail {
+// What auth.setup.ts writes to ACCOUNT_FILE and what tests read back.
+export type SavedAccount = Pick<TestUser, 'email' | 'password' | 'name'>;
+
+// Unique per run and per worker, so tests never collide even if the worker
+// count is raised later.
+export function uniqueEmail(workerIndex = 0, prefix = 'trainee'): TestEmail {
   const stamp = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
-  return `${prefix}.${stamp}@example.test`;
+  return `${prefix}.w${workerIndex}.${stamp}@example.test`;
 }
 
 // Fictional password for throwaway training accounts. Can be overridden with
 // TEST_USER_PASSWORD so the habit of keeping secrets out of code is in place.
 const TEST_PASSWORD = process.env.TEST_USER_PASSWORD ?? 'Training#2026';
 
-export function newUser(): TestUser {
+export function newUser(workerIndex = 0): TestUser {
   return {
     name: 'Test Trainee',
-    email: uniqueEmail(),
+    email: uniqueEmail(workerIndex),
     password: TEST_PASSWORD,
     title: 'Mr',
     birth_date: '10',
@@ -62,6 +67,30 @@ export function newUser(): TestUser {
     city: 'Test City',
     mobile_number: '5550100',
   };
+}
+
+// The account created by auth.setup.ts. Tests read it instead of hard coding
+// the name, so an assertion always matches the user that is logged in.
+export function readSavedAccount(): SavedAccount {
+  return JSON.parse(fs.readFileSync(ACCOUNT_FILE, 'utf8'));
+}
+
+// Home page URL built from the configured baseURL, so switching environments
+// is a one line config change. Matches exactly "<origin>/".
+export function homeUrl(baseURL: string | undefined): RegExp {
+  if (!baseURL) throw new Error('baseURL is not set in playwright.config.ts');
+  const origin = new URL(baseURL).origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${origin}/$`);
+}
+
+// Matches a number on its own, so 500 does not also match 1500 or 5000.
+export function wholeNumber(value: string | number): RegExp {
+  return new RegExp(`(?<!\\d)${value}(?!\\d)`);
+}
+
+// "Rs. 500" -> 500
+export function priceValue(price: string): number {
+  return Number(price.replace(/[^\d]/g, ''));
 }
 
 // Obviously fake card values. Never use a real card here.

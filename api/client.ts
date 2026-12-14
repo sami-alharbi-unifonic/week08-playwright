@@ -11,6 +11,9 @@ export type Product = {
 
 // Automation Exercise always answers HTTP 200, even for errors.
 // The real result is in body.responseCode, so we always read both.
+// This is the one place an expect lives outside a test: a non 200 transport
+// status means the API layer itself broke, and every caller wants that to fail
+// loudly with the same message. See README, "Design decisions".
 async function readBody(res: APIResponse) {
   expect(res.status(), 'transport status').toBe(200);
   return res.json();
