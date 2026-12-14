@@ -79,7 +79,7 @@ tests/*.spec.ts            one spec per ticket, plus mocking, cart, auth negativ
 
 **Page objects come from fixtures.** Tests ask for `loginPage` or `cartPage` instead of calling `new LoginPage(page)`. The fixtures are test scoped: Playwright creates one only when a test asks for it, and disposes of it when that test ends. Every test gets its own instance built on its own `page`, so the same instance is never shared between two tests or two workers.
 
-**Cart checks are scoped to one row.** `cartPage.item(name)` returns a `CartItem` for the row whose product link has exactly that name. Price, quantity, total and the delete button are looked up inside that row only. With two products in the cart, each row is checked on its own and row order does not matter. Nothing uses `.first()`.
+**Cart checks are scoped to one row.** `cartPage.item(name)` returns a `CartItem` for the row whose product link has exactly that name. Price, quantity, total and the delete button are looked up inside that row only. With two products in the cart, each row is checked on its own and row order does not matter. The only `.first()` is in `cartPage.empty()`, which deletes every row, so the order does not matter there either.
 
 **One header component.** Login state, logout, delete account and the cart link live in `Header`. It is its own `header` fixture, so a test checks the header directly instead of going through `loginPage.header`. Page objects still expose it for their own use.
 
@@ -142,32 +142,32 @@ Limit of mocking here: most pages on this site are rendered on the server. The b
 
 ## Results
 
-| Field   | Value                                       |
-| ------- | ------------------------------------------- |
-| Date    | YYYY-MM-DD                                  |
-| Commit  | `<short hash>`                              |
-| Command | `npx playwright test`                       |
-| Machine | Windows 11, Chromium and Firefox            |
-| Report  | <link to the PR comment or CI run artifact> |
+| Field   | Value                                                    |
+| ------- | -------------------------------------------------------- |
+| Date    | 2026-12-15                                               |
+| Commit  | `c872d84`                                                |
+| Command | `npx playwright test`                                    |
+| Machine | Windows 11, Chromium and Firefox, 1 worker               |
+| Report  | HTML report attached to the pull request for this branch |
 
-Full run: **N passed, N flaky, N failed.**
+Full run: **31 passed, 1 flaky, 0 failed** in 4.4 minutes (32 tests plus teardown).
 
-| Test                      | Result | Notes                                                                                   |
-| ------------------------- | ------ | --------------------------------------------------------------------------------------- |
-| setup                     |        |                                                                                         |
-| E2E-801                   |        | Account created, relogin works, deleted in UI, backend returns 404 for the deleted user |
-| E2E-802                   |        | Attachment uploaded, confirm dialog proven and accepted, success notice shown           |
-| E2E-803 (2 tests)         |        | One product and two products; invoice names the user and the exact total                |
-| E2E-804 (3 tests)         |        | Schema, 405 inside HTTP 200, API matches UI for product 1                               |
-| Network mocking (2 tests) |        | Real add to cart vs mocked 500                                                          |
-| Cart (2 tests)            |        | Two products checked row by row; removing one leaves the other intact                   |
-| Auth negatives (3 tests)  |        | Existing email, wrong password, deleted account                                         |
-| Checkout guard            |        | Logged out user is asked to log in                                                      |
-| teardown                  |        | Asserts `200 Account deleted!`                                                          |
+| Test                      | Result | Notes                                                                                                       |
+| ------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
+| setup                     | Pass   |                                                                                                             |
+| E2E-801                   | Pass   | Account created, relogin works, deleted in UI, backend returns 404 for the deleted user                     |
+| E2E-802                   | Pass   | Attachment uploaded, confirm dialog proven and accepted, success notice shown                               |
+| E2E-803 (2 tests)         | Pass   | One product and two products; invoice names the user and the exact total                                    |
+| E2E-804 (3 tests)         | Pass   | Schema, 405 inside HTTP 200, API matches UI for product 1                                                   |
+| Network mocking (2 tests) | Pass   | Real add to cart vs mocked 500                                                                              |
+| Cart (2 tests)            | Pass   | "Removing one product" was flaky once in Chromium (DNS failure, passed on retry). See Failure investigation |
+| Auth negatives (3 tests)  | Pass   | Existing email, wrong password, deleted account                                                             |
+| Checkout guard            | Pass   | Logged out user is asked to log in                                                                          |
+| teardown                  | Pass   | Asserts `200 Account deleted!`                                                                              |
 
-Previous run before the review changes: 12 passed, 0 flaky (Chromium only, 10 December 2026).
+Every test above ran in both Chromium and Firefox. Previous run before the review changes: 12 passed, 0 flaky (Chromium only, 10 December 2026).
 
-**Blockers:** none known. **Known environment issue:** the public site sometimes serves a "heavy load" page instead of the real one. See Failure investigation.
+**Blockers:** none. **Known environment issues:** the public site sometimes serves a "heavy load" page, and short network failures happen. See Failure investigation.
 
 **Evidence:** the HTML report and the downloaded invoices are attached to the pull request, and every CI run uploads its report as an artifact.
 
@@ -183,6 +183,15 @@ Previous run before the review changes: 12 passed, 0 flaky (Chromium only, 10 De
 - Tests wait for what the user sees (the login form, the "Cart is empty!" text) before checking URLs.
 - `retries: 1` absorbs a single overloaded response. A retried pass is reported as flaky, not hidden.
 - `workers: 1` stays, so the suite never adds load of its own.
+
+**Second example: DNS failure (15 December 2026).**
+
+- Symptom: `cart.spec.ts` "removing one product updates only that row" failed in Chromium after 2.3 s with `getaddrinfo ENOTFOUND automationexercise.com` on the first API call. The page was never opened.
+- Root cause: the local machine could not resolve the site's address for a moment. Environment failure, not a test or app defect.
+- Evidence: the retry passed, the Firefox run of the same test passed, and every other test passed.
+- Why `retries: 1` stays: the suite runs against a public site over the internet, so short network and "heavy load" failures happen. One retry absorbs them, and Playwright still reports the test as **flaky**, so the failure is visible, not hidden.
+- Why retries are safe: every test starts from its own user or an emptied cart, so a second attempt starts clean.
+- Limit: only 1 retry. A test that fails twice is a real failure and must be investigated.
 
 ## Known limitations and follow ups
 
