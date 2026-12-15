@@ -36,10 +36,18 @@ export class ContactPage extends BasePage {
     await this.attachment.setInputFiles(filePath);
   }
 
+  // Filled in when the browser dialog appears, so the test can prove that a
+  // dialog was really shown and check what it said. Stays undefined if none.
+  lastDialog: { type: string; message: string } | undefined;
+
   async submitAndAcceptDialog() {
     // The site opens a browser confirm() on submit. The handler must be
     // registered BEFORE the click, or the test hangs waiting for the dialog.
-    this.page.once('dialog', (dialog) => dialog.accept());
+    this.lastDialog = undefined;
+    this.page.once('dialog', async (dialog) => {
+      this.lastDialog = { type: dialog.type(), message: dialog.message() };
+      await dialog.accept();
+    });
     await this.submitButton.click();
   }
 }

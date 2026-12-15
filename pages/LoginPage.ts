@@ -8,6 +8,8 @@ export class LoginPage extends BasePage {
   readonly signupName: Locator;
   readonly signupEmail: Locator;
   readonly signupButton: Locator;
+  readonly loginError: Locator;
+  readonly signupError: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -17,6 +19,9 @@ export class LoginPage extends BasePage {
     this.signupName = page.locator('[data-qa="signup-name"]');
     this.signupEmail = page.locator('[data-qa="signup-email"]');
     this.signupButton = page.locator('[data-qa="signup-button"]');
+    // Error messages the user sees under each form.
+    this.loginError = page.getByText('Your email or password is incorrect!');
+    this.signupError = page.getByText('Email Address already exist!');
   }
 
   async goto() {

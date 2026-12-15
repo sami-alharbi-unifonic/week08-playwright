@@ -9,6 +9,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // The site sometimes returns a "heavy load" page instead of the real one.
   // One retry absorbs that without hammering it. Retried tests show as "flaky".
+  // Retries are safe: every test starts from its own user or an emptied cart.
   retries: 1,
   timeout: 60_000,
   expect: { timeout: 10_000 },
@@ -34,11 +35,22 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       testIgnore: [/auth\.(setup|teardown)\.ts/, /e2e-803/],
     },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+      testIgnore: [/auth\.(setup|teardown)\.ts/, /e2e-803/],
+    },
 
     // Tests that reuse the saved session. Only these wait for setup.
     {
       name: 'logged-in',
       use: { ...devices['Desktop Chrome'] },
+      testMatch: /e2e-803/,
+      dependencies: ['setup'],
+    },
+    {
+      name: 'logged-in-firefox',
+      use: { ...devices['Desktop Firefox'] },
       testMatch: /e2e-803/,
       dependencies: ['setup'],
     },

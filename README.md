@@ -13,6 +13,8 @@ All data is fictional. Emails use the reserved `example.test` domain and the car
 | E2E-804 API catalog check        | `tests/e2e-804-catalog-api.spec.ts`             | `APIRequestContext`, response schema, API vs UI comparison                             |
 | Network mocking (Task 3)         | `tests/network-mocking.spec.ts`                 | `page.route` to simulate a 500 error, compared with the real backend                   |
 | Cart with several products       | `tests/cart.spec.ts`                            | Checks scoped to one cart row, remove one item                                         |
+| Signup and login negatives       | `tests/auth-negative.spec.ts`                   | Existing email, wrong password, deleted account cannot log in                          |
+| Checkout while logged out        | `tests/checkout-guard.spec.ts`                  | Proceed To Checkout asks a logged out user to log in                                   |
 | Auth setup (Task 1, 2)           | `tests/setup/auth.setup.ts`, `auth.teardown.ts` | User created and deleted through the API, session saved once                           |
 
 Ad blocking in `fixtures/base.ts` runs for every test. It is also network interception.
@@ -21,10 +23,11 @@ Ad blocking in `fixtures/base.ts` runs for every test. It is also network interc
 
 ```bash
 npm install
-npx playwright install chromium
+npx playwright install chromium firefox
 
 npm test                  # full suite
 npm run test:smoke        # only tests tagged @smoke
+npm run test:chromium     # Chromium only, about half the time
 npm run report            # open the HTML report
 
 npm run check             # typecheck + lint + format check, no browser needed
@@ -33,7 +36,7 @@ npm run format            # fix formatting
 
 Run one ticket: `npx playwright test e2e-803`
 Watch it in a browser: `npx playwright test e2e-803 --headed`
-Run by tag: `npx playwright test --grep @api` (tags: `@smoke`, `@api`, `@mock`, `@cart`)
+Run by tag: `npx playwright test --grep @api` (tags: `@smoke`, `@api`, `@mock`, `@cart`, `@auth`)
 
 Optional: set `TEST_USER_PASSWORD` to override the default password of the throwaway test accounts. `.env` is gitignored.
 
@@ -42,16 +45,18 @@ Optional: set `TEST_USER_PASSWORD` to override the default password of the throw
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`:
 
 1. `checks`: type check, ESLint, Prettier check. Fails fast, no browser.
-2. `e2e`: the full Playwright suite on Chromium. The HTML report is uploaded as the `playwright-report` artifact of the run.
+2. `e2e`: the full Playwright suite on Chromium and Firefox. The HTML report is uploaded as the `playwright-report` artifact of the run.
 
 ## Projects
 
-| Project     | Runs                                                             | Depends on setup            |
-| ----------- | ---------------------------------------------------------------- | --------------------------- |
-| `chromium`  | 801, 802, 804, network mocking, cart                             | No. These start logged out. |
-| `logged-in` | 803                                                              | Yes                         |
-| `setup`     | Creates a user through the API, logs in, saves `.auth/user.json` |                             |
-| `teardown`  | Deletes that user through the API                                |                             |
+| Project             | Runs                                                             | Depends on setup            |
+| ------------------- | ---------------------------------------------------------------- | --------------------------- |
+| `chromium`          | 801, 802, 804, network mocking, cart, negatives, checkout guard  | No. These start logged out. |
+| `firefox`           | Same as `chromium`, in Firefox                                   | No                          |
+| `logged-in`         | 803                                                              | Yes                         |
+| `logged-in-firefox` | 803 in Firefox                                                   | Yes                         |
+| `setup`             | Creates a user through the API, logs in, saves `.auth/user.json` |                             |
+| `teardown`          | Deletes that user through the API                                |                             |
 
 `.auth/` is gitignored, so the saved session and test credentials are never committed.
 
@@ -64,9 +69,9 @@ fixtures/test-data.ts      typed test user, unique email generator, dummy card, 
 fixtures/support.txt       upload fixture for E2E-802
 pages/BasePage.ts          gives every page object a `header`
 pages/components/          Header and CartItem components
-pages/*.ts                 one page object per screen: Login, Signup, Contact, Products, Cart, Checkout, Payment
+pages/*.ts                 one page object per screen: Login, Signup, Contact, Products, ProductDetails, Cart, Checkout, Payment
 tests/setup/               auth setup and teardown
-tests/*.spec.ts            one spec per ticket, plus mocking and cart
+tests/*.spec.ts            one spec per ticket, plus mocking, cart, auth negatives and checkout guard
 .github/workflows/ci.yml   CI
 ```
 
@@ -74,15 +79,25 @@ tests/*.spec.ts            one spec per ticket, plus mocking and cart
 
 **Page objects come from fixtures.** Tests ask for `loginPage` or `cartPage` instead of calling `new LoginPage(page)`. The fixtures are test scoped: Playwright creates one only when a test asks for it, and disposes of it when that test ends. Every test gets its own instance built on its own `page`, so the same instance is never shared between two tests or two workers.
 
-**Cart checks are scoped to one row.** `cartPage.item(name)` returns a `CartItem` for the row whose product link has exactly that name. Price, quantity, total and the delete button are looked up inside that row only. With two products in the cart, each row is checked on its own and row order does not matter. Nothing uses `.first()`.
+**Cart checks are scoped to one row.** `cartPage.item(name)` returns a `CartItem` for the row whose product link has exactly that name. Price, quantity, total and the delete button are looked up inside that row only. With two products in the cart, each row is checked on its own and row order does not matter. The only `.first()` is in `cartPage.empty()`, which deletes every row, so the order does not matter there either.
 
-**One header component.** Login state, logout, delete account and the cart link live in `Header`. Every page object exposes it as `header`, so a header change is fixed in one file.
+**One header component.** Login state, logout, delete account and the cart link live in `Header`. It is its own `header` fixture, so a test checks the header directly instead of going through `loginPage.header`. Page objects still expose it for their own use.
 
 **One locator style.** Every locator is a `readonly` field set in the constructor. Assertions stay in the tests; page objects hold locators and actions only.
 
+**One exception: `readBody` in `api/client.ts`.** It asserts the HTTP status inside a helper on purpose. A non 200 means the API layer itself broke, every caller wants that to fail the same way, and repeating the check in every test would add noise. The real result, `responseCode`, is still asserted in the tests.
+
 **Same action, different layer.** E2E-801 signs up through the UI because signup is the feature under test. E2E-803 creates its user through the API because signup is not what that ticket tests. The invoice is.
 
-**Setup as fixtures.** `tempUser` gives a test a fresh fictional user and deletes it through the API afterwards, whether the test passed, failed, or already deleted it in the UI.
+**Setup as fixtures.** `tempUser` gives a test a fresh fictional user and deletes it through the API afterwards, whether the test passed, failed, or already deleted it in the UI. Cleanup accepts `200` (deleted) or `404` (already gone); any other answer adds a `warning` annotation to the report, so a leftover account on the public site is visible. The shared setup user is deleted in teardown, which asserts `200`.
+
+**Retries are safe.** The setup user's cart is saved on the server, so every E2E-803 test empties the cart first. A failed attempt cannot leave a product behind and make the retry fail with quantity 2.
+
+**Strict invoice checks.** The amount is matched as a whole number (500 does not match 1500), and the name comes from the setup account file, not a hard coded string.
+
+**The dialog is proven, not assumed.** E2E-802 records the dialog in the handler and asserts it was a `confirm` asking to proceed. Without that, the test would still pass if the site stopped showing the dialog.
+
+**No hard coded domain.** The home page URL is built from `baseURL` in the config, so switching environments is one line.
 
 **Only tests that need a login depend on setup.** A login failure in setup cannot skip unrelated tickets.
 
@@ -92,7 +107,7 @@ tests/*.spec.ts            one spec per ticket, plus mocking and cart
 
 **URLs are asserted.** After login, logout, signup, checkout and payment the test checks the URL, so a failure says where the user actually is.
 
-**Gentle on a public site.** `workers: 1` and a single retry, so the suite never floods the demo service.
+**Gentle on a public site.** `workers: 1` and a single retry, so the suite never floods the demo service. Test emails include the worker index anyway, so raising the worker count later cannot create duplicate users.
 
 ## Week 7 review feedback applied
 
@@ -127,22 +142,34 @@ Limit of mocking here: most pages on this site are rendered on the server. The b
 
 ## Results
 
-Windows 11, Chromium. Full run: **12 passed, 0 flaky.**
+| Field   | Value                                                    |
+| ------- | -------------------------------------------------------- |
+| Date    | 2026-12-15                                               |
+| Commit  | `c872d84`                                                |
+| Command | `npx playwright test`                                    |
+| Machine | Windows 11, Chromium and Firefox, 1 worker               |
+| Report  | HTML report attached to the pull request for this branch |
 
-| Test                      | Result | Notes                                                                                   |
-| ------------------------- | ------ | --------------------------------------------------------------------------------------- |
-| setup                     | Pass   |                                                                                         |
-| E2E-801                   | Pass   | Account created, relogin works, deleted in UI, backend returns 404 for the deleted user |
-| E2E-802                   | Pass   | Attachment uploaded, dialog accepted, success notice shown                              |
-| E2E-803                   | Pass   | Invoice downloaded, names the test user and the product price                           |
-| E2E-804 (3 tests)         | Pass   | Schema, 405 inside HTTP 200, API matches UI for product 1                               |
-| Network mocking (2 tests) | Pass   | Real add to cart vs mocked 500                                                          |
-| Cart (2 tests)            | Pass   | Two products checked row by row; removing one leaves the other intact                   |
-| teardown                  | Pass   | `200 Account deleted!`                                                                  |
+Full run: **31 passed, 1 flaky, 0 failed** in 4.4 minutes (32 tests plus teardown).
 
-**Blockers:** none for the tested flows. **Known environment issue:** the public site sometimes serves a "heavy load" page instead of the real one. This caused failures in earlier full runs, see Failure investigation.
+| Test                      | Result | Notes                                                                                                       |
+| ------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
+| setup                     | Pass   |                                                                                                             |
+| E2E-801                   | Pass   | Account created, relogin works, deleted in UI, backend returns 404 for the deleted user                     |
+| E2E-802                   | Pass   | Attachment uploaded, confirm dialog proven and accepted, success notice shown                               |
+| E2E-803 (2 tests)         | Pass   | One product and two products; invoice names the user and the exact total                                    |
+| E2E-804 (3 tests)         | Pass   | Schema, 405 inside HTTP 200, API matches UI for product 1                                                   |
+| Network mocking (2 tests) | Pass   | Real add to cart vs mocked 500                                                                              |
+| Cart (2 tests)            | Pass   | "Removing one product" was flaky once in Chromium (DNS failure, passed on retry). See Failure investigation |
+| Auth negatives (3 tests)  | Pass   | Existing email, wrong password, deleted account                                                             |
+| Checkout guard            | Pass   | Logged out user is asked to log in                                                                          |
+| teardown                  | Pass   | Asserts `200 Account deleted!`                                                                              |
 
-**Evidence:** the HTML report and the downloaded invoice are attached to the pull request, and every CI run uploads its report as an artifact.
+Every test above ran in both Chromium and Firefox. Previous run before the review changes: 12 passed, 0 flaky (Chromium only, 10 December 2026).
+
+**Blockers:** none. **Known environment issues:** the public site sometimes serves a "heavy load" page, and short network failures happen. See Failure investigation.
+
+**Evidence:** the HTML report and the downloaded invoices are attached to the pull request, and every CI run uploads its report as an artifact.
 
 ## Failure investigation
 
@@ -157,11 +184,39 @@ Windows 11, Chromium. Full run: **12 passed, 0 flaky.**
 - `retries: 1` absorbs a single overloaded response. A retried pass is reported as flaky, not hidden.
 - `workers: 1` stays, so the suite never adds load of its own.
 
+**Second example: DNS failure (15 December 2026).**
+
+- Symptom: `cart.spec.ts` "removing one product updates only that row" failed in Chromium after 2.3 s with `getaddrinfo ENOTFOUND automationexercise.com` on the first API call. The page was never opened.
+- Root cause: the local machine could not resolve the site's address for a moment. Environment failure, not a test or app defect.
+- Evidence: the retry passed, the Firefox run of the same test passed, and every other test passed.
+- Why `retries: 1` stays: the suite runs against a public site over the internet, so short network and "heavy load" failures happen. One retry absorbs them, and Playwright still reports the test as **flaky**, so the failure is visible, not hidden.
+- Why retries are safe: every test starts from its own user or an emptied cart, so a second attempt starts clean.
+- Limit: only 1 retry. A test that fails twice is a real failure and must be investigated.
+
 ## Known limitations and follow ups
 
 - The site is a shared public demo. Its data and markup can change without notice, and ads can still slip through new hosts.
 - CI runs against the same public site, so a "heavy load" response can fail a CI run. Rerun the job before treating it as a regression.
 - The payment page accepts any card values. This suite does not test card validation because the site does not implement it.
-- Only Chromium is configured. Firefox, WebKit and a mobile viewport are possible follow ups.
-- Not yet covered: opening checkout or payment without logging in, pressing Back after logout, sorting and searching products.
-- Multi tab and popup handling is not covered. The syllabus allows downloads or tabs, and E2E-803 covers downloads.
+- Chromium and Firefox are configured. WebKit and a mobile viewport are follow ups.
+- `cartPage.empty()` uses `.first()` on purpose: it deletes every row, so which row goes first does not matter. Everywhere else rows are found by product name.
+- Not yet covered (medium priority from the Week 8 review): multi tab handling, a mocked empty state, contact form with an empty required field or without an attachment, `verifyLogin` API negatives, API vs UI search, pressing Back after logout.
+- Not yet covered (low priority): other upload file types and sizes.
+
+## Week 8 review feedback applied
+
+| #   | Feedback                         | Change                                                                                    |
+| --- | -------------------------------- | ----------------------------------------------------------------------------------------- |
+| 1   | Make E2E-803 safe to retry       | `cartPage.empty()` at the start of every E2E-803 test                                     |
+| 2   | Tighten invoice checks           | Whole number match for the amount, name read from the setup account                       |
+| 3   | Make cleanup failures visible    | `tempUser` accepts 200 or 404 and warns otherwise; teardown asserts 200                   |
+| 4   | Prove the dialog was handled     | `contactPage.lastDialog`, asserted as a `confirm` asking to proceed                       |
+| 5   | ProductDetails page object       | `pages/ProductDetailsPage.ts`, used by E2E-804                                            |
+| 6   | Explain the API helper exception | Design decisions section and a comment in `api/client.ts`                                 |
+| 7   | Dated, reproducible evidence     | Results table with date, commit, command and report link                                  |
+| 8   | Small commits                    | Review changes committed one topic per commit                                             |
+| 9   | Header as a fixture              | `header` fixture, used in 801, 803, setup and the negatives                               |
+| 10  | HOME URL from config             | `home` fixture built from `baseURL`                                                       |
+| 11  | Parallel safe emails             | Worker index in every generated email                                                     |
+| 12  | Firefox coverage                 | `firefox` and `logged-in-firefox` projects                                                |
+| New | High priority missing scenarios  | Existing email, wrong password, deleted account, logged out checkout, two product invoice |
