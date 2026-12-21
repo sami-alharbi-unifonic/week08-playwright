@@ -193,6 +193,18 @@ Every test above ran in both Chromium and Firefox. Previous run before the revie
 - Why retries are safe: every test starts from its own user or an emptied cart, so a second attempt starts clean.
 - Limit: only 1 retry. A test that fails twice is a real failure and must be investigated.
 
+**Third example: VPN certificate (21 December 2026).**
+
+- Symptom: every test that calls the API failed in about 6 s with `self-signed certificate in certificate chain`. The browser pages themselves loaded.
+- Root cause: the machine was on a VPN that inspects HTTPS traffic and signs it with its own certificate. Windows trusts that certificate, but Node does not, so `APIRequestContext` refused the connection.
+- Fix: run without the VPN, or start Node with `NODE_OPTIONS=--use-system-ca` so it trusts the Windows certificate store. `ignoreHTTPSErrors` was not used, because it turns the check off instead of fixing it.
+
+**Fourth example: heavy load on a logged in test (21 December 2026).**
+
+- Symptom: E2E-803 "logged in user checks out and downloads the invoice" could not find "Logged in as" in the header on the first attempt.
+- Root cause: the screenshot shows the site's "heavy load" page instead of the home page. Environment failure, not a test or app defect.
+- Evidence: the retry loaded the same saved session and passed, and every other test passed. Reported as **flaky**, not hidden.
+
 ## Known limitations and follow ups
 
 - The site is a shared public demo. Its data and markup can change without notice, and ads can still slip through new hosts.
